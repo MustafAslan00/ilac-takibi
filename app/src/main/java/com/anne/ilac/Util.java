@@ -116,6 +116,7 @@ public class Util {
     }
 
     static void scheduleAll(Context c) {
+        scheduleEvening(c);
         JSONArray a = meds(c);
         for (int i = 0; i < a.length(); i++) {
             JSONObject m = a.optJSONObject(i);
@@ -124,6 +125,80 @@ public class Util {
             for (int k = 0; t != null && k < t.length(); k++)
                 scheduleDaily(c, m.optInt("id"), k, t.optString(k));
         }
+    }
+
+    /** Doz içildi: bildirimi/tekrarı kaldır ve içilme zamanını akşam kontrolü için kaydet. */
+    static void markTaken(Context c, int id, int idx) {
+        cancelDose(c, id, idx);
+        sp(c).edit().putLong("t" + code(id, idx), System.currentTimeMillis()).apply();
+    }
+
+    static boolean takenToday(Context c, int id, int idx) {
+        long t = sp(c).getLong("t" + code(id, idx), 0);
+        Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
+        b.setTimeInMillis(t);
+        return t > 0 && a.get(Calendar.YEAR) == b.get(Calendar.YEAR)
+                && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
+    }
+
+    // ---- Akşam kontrolü: içtim'e basılsa bile her akşam "içmiş miydin?" diye sorar ----
+    static final int EVENING_ID = 999999;
+
+    static String eveningTime(Context c) { return sp(c).getString("aksam", "21:00"); }
+
+    static void scheduleEvening(Context c) {
+        PendingIntent op = PendingIntent.getBroadcast(c, EVENING_ID,
+                new Intent(c, AlarmReceiver.class).setAction("EVENING"),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String[] p = eveningTime(c).split(":");
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, Integer.parseInt(p[0]));
+        cal.set(Calendar.MINUTE, Integer.parseInt(p[1]));
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        if (cal.getTimeInMillis() <= System.currentTimeMillis() + 1000) cal.add(Calendar.DAY_OF_YEAR, 1);
+        setAlarm(c, cal.getTimeInMillis(), op);
+    }
+
+    static void notifyEvening(Context c) {
+        JSONArray a = meds(c);
+        if (a.length() == 0) return;
+        ensureChannel(c);
+        StringBuilder sb = new StringBuilder();
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject m = a.optJSONObject(i);
+            JSONArray t = m == null ? null : m.optJSONArray("times");
+            for (int k = 0; t != null && k < t.length(); k++) {
+                int id = m.optInt("id");
+                sb.append(m.optString("name")).append(" ").append(t.optString(k)).append(": ");
+                if (takenToday(c, id, k))
+                    sb.append("✅ içildi (").append(f.format(sp(c).getLong("t" + code(id, k), 0))).append(")");
+                else if (pending(c, id, k)) sb.append("❌ İÇİLMEDİ");
+                else sb.append("⏳ saati gelmedi");
+                sb.append("\n");
+            }
+        }
+        String text = sb.toString().trim();
+        PendingIntent open = PendingIntent.getActivity(c, EVENING_ID, new Intent(c, MainActivity.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent ok = PendingIntent.getBroadcast(c, EVENING_ID + 1,
+                new Intent(c, TakenReceiver.class).setAction("EVENING_OK"),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
+        b.setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle("🌙 Bugünkü ilaçlarını içmiş miydin?")
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setPriority(Notification.PRIORITY_MAX)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(open)
+                .addAction(new Notification.Action.Builder(null, "✅ Evet, hepsini içtim", ok).build());
+        if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_ALL);
+        ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(EVENING_ID, b.build());
     }
 
     static void cancelDose(Context c, int id, int idx) {
@@ -185,7 +260,7 @@ public class Util {
                 .setContentIntent(open)
                 .setDeleteIntent(dismissed)
                 .addAction(new Notification.Action.Builder(null, "⏰ " + SNOOZE_MIN + " dk sonra", later).build())
-                .addAction(new Notification.Action.Builder(null, "✅ İÇTİM", taken).build());
+                .addAction(new Notification.Action.Builder(null, "✅ İÇTİM (20 sn)", taken).build());
         if (Build.VERSION.SDK_INT < 26) {
             b.setDefaults(Notification.DEFAULT_ALL);
         }

@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.view.Gravity;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -12,16 +13,21 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
-/** "İçtim"e basınca açılır: yanlışlıkla/erken basmayı önlemek için onay ister. */
+/**
+ * "İçtim"e basınca açılır. 20 sn geri sayar; süre dolunca doz içildi sayılır ve bildirim kalkar.
+ * Ekrandan süre dolmadan çıkılırsa hiçbir şey olmaz, bildirim kalır.
+ */
 public class ConfirmActivity extends Activity {
-    static final int WAIT_SEC = 5;
+    static final int WAIT_SEC = 20;
     CountDownTimer timer;
+    boolean done;
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         final int id = getIntent().getIntExtra("id", -1), idx = getIntent().getIntExtra("idx", 0);
         JSONObject m = Util.med(this, id);
         if (m == null || !Util.pending(this, id, idx)) { finish(); return; }
@@ -32,56 +38,62 @@ public class ConfirmActivity extends Activity {
         root.setPadding(dp(20), dp(40), dp(20), dp(20));
         root.setBackgroundColor(Color.rgb(255, 248, 240));
 
-        TextView q = new TextView(this);
-        q.setText("💊 " + m.optString("name") + "\n\nİlacını ŞU AN içtin mi?\n\n"
-                + "🙏 Lütfen önce ilacını iç, sonra \"Evet\"e bas.");
-        q.setTextSize(24);
-        q.setTextColor(Color.BLACK);
-        q.setGravity(Gravity.CENTER);
-        root.addView(q);
+        TextView head = new TextView(this);
+        head.setText("💊 " + m.optString("name") + "\n\n🚶 Kalk ve ilacını içip gel!");
+        head.setTextSize(26);
+        head.setTextColor(Color.BLACK);
+        head.setGravity(Gravity.CENTER);
+        root.addView(head);
 
-        final Button yes = new Button(this);
-        yes.setTextSize(22);
-        yes.setAllCaps(false);
-        yes.setTextColor(Color.WHITE);
-        yes.setEnabled(false);
-        yes.setBackground(Util.shape(Color.rgb(160, 160, 160), 20, this));
-        yes.setOnClickListener(v -> {
-            Util.cancelDose(this, id, idx);
-            Toast.makeText(this, "Aferin! 🌸 Geçmiş olsun", Toast.LENGTH_LONG).show();
-            finish();
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(72));
-        lp.setMargins(0, dp(32), 0, dp(12));
-        root.addView(yes, lp);
+        final TextView count = new TextView(this);
+        count.setTextSize(72);
+        count.setTextColor(Color.rgb(233, 100, 140));
+        count.setGravity(Gravity.CENTER);
+        count.setPadding(0, dp(24), 0, dp(24));
+        root.addView(count);
+
+        final TextView info = new TextView(this);
+        info.setText("⏳ Süre dolana kadar bu ekranda kal.\nSüre dolmadan çıkarsan bildirim silinmez!");
+        info.setTextSize(18);
+        info.setTextColor(Color.DKGRAY);
+        info.setGravity(Gravity.CENTER);
+        root.addView(info);
 
         Button later = new Button(this);
-        later.setText("⏰ Henüz içmedim, " + Util.SNOOZE_MIN + " dk sonra hatırlat");
+        later.setText("⏰ Henüz içemiyorum, " + Util.SNOOZE_MIN + " dk sonra hatırlat");
         later.setTextSize(18);
         later.setAllCaps(false);
         later.setTextColor(Color.WHITE);
         later.setBackground(Util.shape(Color.rgb(239, 108, 0), 20, this));
-        later.setOnClickListener(v -> { Util.snooze(this, id, idx); finish(); });
-        root.addView(later, new LinearLayout.LayoutParams(-1, dp(64)));
+        later.setOnClickListener(v -> { done = true; timer.cancel(); Util.snooze(this, id, idx); finish(); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(64));
+        lp.setMargins(0, dp(32), 0, 0);
+        root.addView(later, lp);
 
         setContentView(root);
 
-        // Refleksle basılmasın diye "Evet" birkaç saniye kilitli kalır
         timer = new CountDownTimer(WAIT_SEC * 1000L, 250) {
-            @Override public void onTick(long ms) {
-                yes.setText("✅ Evet, içtim (" + (ms / 1000 + 1) + ")");
-            }
+            @Override public void onTick(long ms) { count.setText(String.valueOf(ms / 1000 + 1)); }
             @Override public void onFinish() {
-                yes.setText("✅ Evet, içtim");
-                yes.setEnabled(true);
-                yes.setBackground(Util.shape(Color.rgb(46, 125, 50), 20, ConfirmActivity.this));
+                done = true;
+                Util.markTaken(ConfirmActivity.this, id, idx);
+                count.setText("✅");
+                head.setText("💊 " + m.optString("name") + "\n\nAferin! 🌸\nGeçmiş olsun 💐");
+                info.setText("");
+                later.setVisibility(android.view.View.GONE);
+                count.postDelayed(() -> finish(), 2500);
             }
         }.start();
     }
 
     @Override
-    protected void onDestroy() {
-        if (timer != null) timer.cancel();
-        super.onDestroy();
+    protected void onStop() {
+        super.onStop();
+        // Süre dolmadan ekrandan çıkıldı: iptal, bildirim kalır
+        if (!done && timer != null) {
+            timer.cancel();
+            Toast.makeText(this, "⏳ Süre dolmadı, bildirim duruyor", Toast.LENGTH_LONG).show();
+            finish();
+        }
     }
 }

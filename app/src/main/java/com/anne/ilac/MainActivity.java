@@ -106,6 +106,21 @@ public class MainActivity extends Activity {
         Button bat = btn("⚙️ Bildirim / pil ayarı (önemli)", Color.rgb(96, 125, 139));
         bat.setTextSize(15);
         bat.setOnClickListener(v -> showSetup());
+
+        final Button eve = btn("🌙 Akşam kontrolü: " + Util.eveningTime(this), Color.rgb(94, 53, 177));
+        eve.setTextSize(16);
+        eve.setOnClickListener(v -> {
+            String[] p = Util.eveningTime(this).split(":");
+            new android.app.TimePickerDialog(this, (tp, h, mi) -> {
+                Util.sp(this).edit().putString("aksam",
+                        String.format(java.util.Locale.US, "%02d:%02d", h, mi)).apply();
+                Util.scheduleEvening(this);
+                eve.setText("🌙 Akşam kontrolü: " + Util.eveningTime(this));
+            }, Integer.parseInt(p[0]), Integer.parseInt(p[1]), true).show();
+        });
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, dp(48));
+        el.setMargins(0, 0, 0, dp(8));
+        root.addView(eve, el);
         root.addView(bat, new LinearLayout.LayoutParams(-1, dp(48)));
 
         setContentView(root);

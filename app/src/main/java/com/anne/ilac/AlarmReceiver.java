@@ -11,6 +11,11 @@ public class AlarmReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         int id = i.getIntExtra("id", -1), idx = i.getIntExtra("idx", 0);
         String a = i.getAction();
+        if ("EVENING".equals(a)) {
+            Util.scheduleEvening(c); // yarın akşam
+            Util.notifyEvening(c);
+            return;
+        }
         JSONObject m = Util.med(c, id);
         if (m == null) return;
         if ("DAILY".equals(a)) {
