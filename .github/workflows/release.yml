@@ -24,12 +24,18 @@ jobs:
           gradle-version: '8.14.3'
 
       # Telefondaki uygulamayla aynı imza: yoksa güncelleme "imza uyuşmuyor" diye kurulmaz
-      - name: İmza anahtarını yerleştir
+      - name: İmza anahtarını yerleştir ve doğrula
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          mkdir -p ~/.android
-          echo "$KS" | base64 -d > ~/.android/debug.keystore
+          KS_PATH="$RUNNER_TEMP/imza.keystore"
+          printf '%s' "$KS" | base64 -d > "$KS_PATH"
+          FP=$(keytool -list -v -keystore "$KS_PATH" -storepass android | grep -m1 'SHA256:' | awk '{print $2}')
+          echo "Anahtar parmak izi: $FP"
+          if [ "$FP" != "EB:51:35:D1:8C:A2:20:A9:E4:0E:02:05:4A:D7:A3:C1:6C:E7:61:24:20:2A:2D:65:CF:9B:EF:1C:82:78:3B:13" ]; then
+            echo "::error::İmza anahtarı yanlış veya eksik (DEBUG_KEYSTORE_B64)"; exit 1
+          fi
+          echo "KS_PATH=$KS_PATH" >> $GITHUB_ENV
 
       - name: Derle
         run: |

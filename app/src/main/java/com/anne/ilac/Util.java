@@ -96,7 +96,12 @@ public class Util {
         PendingIntent show = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
         // setAlarmClock: Doze ve Oppo pil kısıtlamalarına en dayanıklı yöntem, ekstra izin istemez
-        am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), op);
+        try {
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), op);
+        } catch (SecurityException e) {
+            // Kesin alarm izni yoksa çökme; biraz gecikebilen alarmla devam et
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op);
+        }
     }
 
     static void scheduleDaily(Context c, int id, int idx, String hhmm) {
