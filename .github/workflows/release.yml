@@ -1,0 +1,47 @@
+name: APK yayınla
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      # Telefondaki uygulamayla aynı imza: yoksa güncelleme "imza uyuşmuyor" diye kurulmaz
+      - name: İmza anahtarını yerleştir
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+
+      - name: Derle
+        run: |
+          VCODE=$(( ${{ github.run_number }} + 1 ))
+          echo "VCODE=$VCODE" >> $GITHUB_ENV
+          gradle assembleDebug -PvCode=$VCODE --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk IlacTakibi.apk
+
+      - name: Release oluştur
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VCODE }}
+          name: Sürüm ${{ env.VCODE }}
+          body: ${{ github.event.head_commit.message }}
+          files: IlacTakibi.apk

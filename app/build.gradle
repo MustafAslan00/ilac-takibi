@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.anne.ilac'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.anne.ilac'
+        minSdk 24
+        targetSdk 34
+        // CI her yayında artırır (-PvCode=N); uygulama içi güncelleme bu sayıyı karşılaştırır
+        versionCode((project.findProperty('vCode') ?: '1').toString().toInteger())
+        versionName "1.${versionCode}"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
