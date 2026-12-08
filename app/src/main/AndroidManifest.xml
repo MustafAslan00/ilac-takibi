@@ -9,7 +9,6 @@
     <!-- Android 13+: hatırlatma uygulamalarına otomatik verilir. Yoksa Android 14'te setAlarmClock çöker. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="İlaç Takibi"
@@ -25,7 +24,6 @@
         <activity android:name=".AddActivity" android:exported="false" />
         <activity android:name=".ConfirmActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="" />
-        <receiver android:name=".Updater$InstallReceiver" android:exported="false" />
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
         <receiver android:name=".TakenReceiver" android:exported="false" />
