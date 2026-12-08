@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         JSONArray a = Util.meds(this);
         if (a.length() == 0) {
-            TextView e = tv("Henüz ilaç yok.\n\"+ İlaç Ekle\"ye bas.", 20, false);
+            TextView e = tv("😊 Henüz ilaç yok.\n\"➕ İlaç Ekle\"ye bas.", 20, false);
             e.setPadding(0, dp(24), 0, 0);
             list.addView(e);
         }
